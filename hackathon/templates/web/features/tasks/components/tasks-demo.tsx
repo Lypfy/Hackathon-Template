@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { signIn, signOut } from "next-auth/react";
 import type { Task } from "@/types/task";
+import { MAX_UPLOAD_BYTES } from "@/types/upload";
 
 async function api(path: string, options?: RequestInit) {
   const response = await fetch(path, options);
@@ -58,7 +60,7 @@ export default function TasksDemo() {
     {session?.user ? <>
       <section className="flex items-center justify-between gap-4">
         <span>{session.user.name}</span>
-        {session.entraEnabled && <a href="/.auth/logout?post_logout_redirect_uri=/">Đăng xuất</a>}
+        {session.entraEnabled && <button onClick={() => void signOut({ callbackUrl: "/" })}>Đăng xuất</button>}
       </section>
       <section>
         <h2 className="mb-4 text-xl font-semibold">Công việc của tôi</h2>
@@ -88,14 +90,14 @@ export default function TasksDemo() {
         </ul>
       </section>
       <section>
-        <h2 className="mb-4 text-xl font-semibold">Upload file (tối đa 5 MB)</h2>
+        <h2 className="mb-4 text-xl font-semibold">Upload file (tối đa 4 MB)</h2>
         <input aria-label="Chọn file" type="file" disabled={busy} onChange={event => {
           const file = event.target.files?.[0];
           event.target.value = "";
           if (!file) return;
           void run(async () => {
             setDownload("");
-            if (file.size > 5 * 1024 * 1024) throw new Error("File vượt quá 5 MB.");
+            if (file.size > MAX_UPLOAD_BYTES) throw new Error("File vượt quá 4 MB.");
             const response = await api("/api/files", {
               method: "POST",
               headers: { "X-App-Request": "1", "X-File-Name": encodeURIComponent(file.name) },
@@ -107,7 +109,7 @@ export default function TasksDemo() {
         {download && <a className="mt-3 block" href={download}>Tải xuống file vừa upload</a>}
       </section>
     </> : session?.entraEnabled
-      ? <a href="/.auth/login/aad">Đăng nhập Microsoft</a>
-      : session && <p>Để thử các chức năng trên máy, bật chế độ local theo README.</p>}
+      ? <button onClick={() => void signIn("azure-ad", { callbackUrl: "/" })}>Đăng nhập Microsoft</button>
+      : session && <p>Chưa cấu hình đăng nhập Microsoft Entra. Xem README để chạy thử hoặc triển khai.</p>}
   </>;
 }

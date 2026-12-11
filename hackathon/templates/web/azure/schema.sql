@@ -1,9 +1,12 @@
-CREATE TABLE IF NOT EXISTS tasks (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  owner_id text NOT NULL,
-  title text NOT NULL CHECK (char_length(trim(title)) BETWEEN 1 AND 200),
-  done boolean NOT NULL DEFAULT false,
-  created_at timestamptz NOT NULL DEFAULT now()
-);
+IF OBJECT_ID(N'dbo.tasks', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.tasks (
+        id uniqueidentifier NOT NULL CONSTRAINT PK_tasks PRIMARY KEY DEFAULT NEWID(),
+        owner_id nvarchar(128) NOT NULL,
+        title nvarchar(200) NOT NULL CHECK (LEN(LTRIM(RTRIM(title))) BETWEEN 1 AND 200),
+        done bit NOT NULL DEFAULT 0,
+        created_at datetime2 NOT NULL DEFAULT SYSUTCDATETIME()
+    );
 
-CREATE INDEX IF NOT EXISTS tasks_owner_created_idx ON tasks (owner_id, created_at DESC);
+    CREATE INDEX IX_tasks_owner_created ON dbo.tasks (owner_id, created_at DESC);
+END;

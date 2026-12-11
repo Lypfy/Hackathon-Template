@@ -1,15 +1,15 @@
 import "server-only";
+import { getToken } from "next-auth/jwt";
+import type { NextRequest } from "next/server";
+import { entraEnabled, localAuthEnabled } from "./auth-options";
 
-export function currentUser(request: Request) {
-  if (process.env.WEBSITE_SITE_NAME && process.env.AUTH_MODE === "entra") {
-    const id = request.headers.get("x-ms-client-principal-id");
-    if (request.headers.get("x-ms-client-principal-idp") !== "aad" || !id) return null;
-    return { id: `entra:${id}`, name: request.headers.get("x-ms-client-principal-name") ?? "Microsoft Entra" };
-  }
-  if (process.env.NODE_ENV === "development" && !process.env.WEBSITE_SITE_NAME && process.env.AUTH_MODE === "local") {
-    return { id: "local:developer", name: "Tài khoản thử local" };
-  }
-  return null;
+export async function currentUser(request: NextRequest) {
+  if (localAuthEnabled()) return { id: "local:developer", name: "Tài khoản thử local" };
+  if (!entraEnabled()) return null;
+
+  const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET });
+  if (!token?.sub) return null;
+  return { id: `entra:${token.sub}`, name: token.name ?? "Microsoft Entra" };
 }
 
 export function checkWrite(request: Request) {

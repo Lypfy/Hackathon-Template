@@ -26,7 +26,7 @@ CSV được xử lý bằng pandas trong bộ nhớ, không gửi sang AI và k
 
 ## Kết nối web
 
-Chạy template `../web` bằng `npm.cmd run dev` ở terminal khác, đặt `AUTH_MODE=local` và `AI_API_URL=http://127.0.0.1:8000` trong `web/.env.local`, rồi mở http://localhost:3000/ai. Browser gọi Next.js, Next.js chuyển tiếp đến Python nên không cần bật CORS. Trên Azure, API proxy yêu cầu đăng nhập Microsoft Entra. Xem [hướng dẫn Azure của template web](../web/README.md).
+Chạy template `../web` bằng `npm.cmd run dev` ở terminal khác, đặt `AUTH_MODE=local` và `AI_API_URL=http://127.0.0.1:8000` trong `web/.env.local`, rồi mở http://localhost:3000/ai. Browser gọi Next.js, Next.js chuyển tiếp đến Python nên không cần bật CORS. Khi web deploy trên Render hoặc Vercel, API proxy yêu cầu đăng nhập Microsoft Entra. Xem [hướng dẫn triển khai template web](../web/README.md).
 
 ## Kiểm thử
 

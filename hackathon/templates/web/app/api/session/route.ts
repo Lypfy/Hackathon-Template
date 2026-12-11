@@ -1,9 +1,11 @@
+import type { NextRequest } from "next/server";
 import { currentUser } from "@/server/auth";
+import { entraEnabled } from "@/server/auth-options";
 
-export async function GET(request: Request) {
-  const user = currentUser(request);
+export async function GET(request: NextRequest) {
+  const user = await currentUser(request);
   return Response.json({
     user: user ? { name: user.name } : null,
-    entraEnabled: Boolean(process.env.WEBSITE_SITE_NAME && process.env.AUTH_MODE === "entra"),
+    entraEnabled: entraEnabled(),
   }, { headers: { "Cache-Control": "no-store" } });
 }

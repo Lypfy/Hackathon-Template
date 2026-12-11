@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
+import type { NextRequest } from "next/server";
 import { checkWrite, currentUser } from "@/server/auth";
 import { blobName, uploads } from "@/server/blob";
+import { MAX_UPLOAD_BYTES } from "@/types/upload";
 
-const MAX_BYTES = 5 * 1024 * 1024;
-
-export async function POST(request: Request) {
-  const user = currentUser(request);
+export async function POST(request: NextRequest) {
+  const user = await currentUser(request);
   if (!user) return Response.json({ detail: "Cần đăng nhập." }, { status: 401 });
   if (!checkWrite(request)) return Response.json({ detail: "Yêu cầu không hợp lệ." }, { status: 403 });
 
@@ -18,9 +18,9 @@ export async function POST(request: Request) {
       const { value, done } = await reader.read();
       if (done) break;
       size += value.length;
-      if (size > MAX_BYTES) {
+      if (size > MAX_UPLOAD_BYTES) {
         await reader.cancel();
-        return Response.json({ detail: "File vượt quá 5 MB." }, { status: 413 });
+        return Response.json({ detail: "File vượt quá 4 MB." }, { status: 413 });
       }
       chunks.push(value);
     }

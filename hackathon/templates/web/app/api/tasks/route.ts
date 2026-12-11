@@ -1,25 +1,27 @@
+import type { NextRequest } from "next/server";
+import sql from "mssql";
 import { checkWrite, currentUser } from "@/server/auth";
 import { database } from "@/server/db";
 import type { Task } from "@/types/task";
 
 function failure(error: unknown) {
   console.error("Task operation failed", error instanceof Error ? error.name : "Unknown error");
-  return Response.json({ detail: "Không truy cập được database. Kiểm tra cấu hình PostgreSQL." }, { status: 503 });
+  return Response.json({ detail: "Không truy cập được database. Kiểm tra cấu hình SQL Server." }, { status: 503 });
 }
 
-export async function GET(request: Request) {
-  const user = currentUser(request);
+export async function GET(request: NextRequest) {
+  const user = await currentUser(request);
   if (!user) return Response.json({ detail: "Cần đăng nhập." }, { status: 401 });
   try {
-    const { rows } = await database().query<Task>(
-      "SELECT id, title, done FROM tasks WHERE owner_id = $1 ORDER BY created_at DESC", [user.id],
-    );
-    return Response.json(rows, { headers: { "Cache-Control": "no-store" } });
+    const result = await (await database()).request()
+      .input("owner", sql.NVarChar(128), user.id)
+      .query<Task>("SELECT id, title, done FROM dbo.tasks WHERE owner_id = @owner ORDER BY created_at DESC");
+    return Response.json(result.recordset, { headers: { "Cache-Control": "no-store" } });
   } catch (error) { return failure(error); }
 }
 
-async function mutate(request: Request, action: "create" | "update" | "delete") {
-  const user = currentUser(request);
+async function mutate(request: NextRequest, action: "create" | "update" | "delete") {
+  const user = await currentUser(request);
   if (!user) return Response.json({ detail: "Cần đăng nhập." }, { status: 401 });
   if (!checkWrite(request)) return Response.json({ detail: "Yêu cầu không hợp lệ." }, { status: 403 });
   const body = await request.json().catch(() => null);
@@ -28,22 +30,26 @@ async function mutate(request: Request, action: "create" | "update" | "delete") 
   try {
     if (action === "create") {
       if (!title || title.length > 200) return Response.json({ detail: "Tiêu đề cần từ 1 đến 200 ký tự." }, { status: 400 });
-      const { rows } = await database().query<Task>(
-        "INSERT INTO tasks (owner_id, title) VALUES ($1, $2) RETURNING id, title, done", [user.id, title],
-      );
-      return Response.json(rows[0], { status: 201 });
+      const result = await (await database()).request()
+        .input("owner", sql.NVarChar(128), user.id)
+        .input("title", sql.NVarChar(200), title)
+        .query<Task>("INSERT INTO dbo.tasks (owner_id, title) OUTPUT INSERTED.id, INSERTED.title, INSERTED.done VALUES (@owner, @title)");
+      return Response.json(result.recordset[0], { status: 201 });
     }
     if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id) || (action === "update" && typeof body.done !== "boolean")) {
       return Response.json({ detail: "Công việc hoặc trạng thái không hợp lệ." }, { status: 400 });
     }
+    const query = (await database()).request()
+      .input("id", sql.UniqueIdentifier, id)
+      .input("owner", sql.NVarChar(128), user.id);
     const result = action === "update"
-      ? await database().query("UPDATE tasks SET done = $3 WHERE id = $1 AND owner_id = $2", [id, user.id, body.done])
-      : await database().query("DELETE FROM tasks WHERE id = $1 AND owner_id = $2", [id, user.id]);
-    return result.rowCount ? new Response(null, { status: 204 })
+      ? await query.input("done", sql.Bit, body.done).query("UPDATE dbo.tasks SET done = @done WHERE id = @id AND owner_id = @owner")
+      : await query.query("DELETE FROM dbo.tasks WHERE id = @id AND owner_id = @owner");
+    return result.rowsAffected[0] ? new Response(null, { status: 204 })
       : Response.json({ detail: "Không tìm thấy công việc." }, { status: 404 });
   } catch (error) { return failure(error); }
 }
 
-export async function POST(request: Request) { return mutate(request, "create"); }
-export async function PATCH(request: Request) { return mutate(request, "update"); }
-export async function DELETE(request: Request) { return mutate(request, "delete"); }
+export async function POST(request: NextRequest) { return mutate(request, "create"); }
+export async function PATCH(request: NextRequest) { return mutate(request, "update"); }
+export async function DELETE(request: NextRequest) { return mutate(request, "delete"); }

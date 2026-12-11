@@ -1,20 +1,26 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { ManagedIdentityCredential } from "@azure/identity";
-import { BlobServiceClient } from "@azure/storage-blob";
+import { ClientSecretCredential } from "@azure/identity";
+import { BlobServiceClient, type ContainerClient } from "@azure/storage-blob";
+
+let containerClient: ContainerClient | undefined;
 
 export function uploads() {
-  const account = process.env.AZURE_STORAGE_ACCOUNT;
-  const localConnection = process.env.AZURE_STORAGE_CONNECTION_STRING;
+  if (containerClient) return containerClient;
+  const { AZURE_STORAGE_ACCOUNT, AZURE_STORAGE_TENANT_ID, AZURE_STORAGE_CLIENT_ID, AZURE_STORAGE_CLIENT_SECRET } = process.env;
   const container = process.env.AZURE_STORAGE_CONTAINER ?? "uploads";
+  const localConnection = process.env.AZURE_STORAGE_CONNECTION_STRING;
 
-  if (account) {
-    return new BlobServiceClient(
-      `https://${account}.blob.core.windows.net`, new ManagedIdentityCredential()
+  if (AZURE_STORAGE_ACCOUNT && AZURE_STORAGE_TENANT_ID && AZURE_STORAGE_CLIENT_ID && AZURE_STORAGE_CLIENT_SECRET) {
+    containerClient = new BlobServiceClient(
+      `https://${AZURE_STORAGE_ACCOUNT}.blob.core.windows.net`,
+      new ClientSecretCredential(AZURE_STORAGE_TENANT_ID, AZURE_STORAGE_CLIENT_ID, AZURE_STORAGE_CLIENT_SECRET),
     ).getContainerClient(container);
+    return containerClient;
   }
-  if (!process.env.WEBSITE_SITE_NAME && localConnection) {
-    return BlobServiceClient.fromConnectionString(localConnection).getContainerClient(container);
+  if (process.env.NODE_ENV === "development" && localConnection) {
+    containerClient = BlobServiceClient.fromConnectionString(localConnection).getContainerClient(container);
+    return containerClient;
   }
   throw new Error("Missing Azure Blob Storage configuration");
 }
